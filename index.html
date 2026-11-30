@@ -66,27 +66,36 @@ const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const IC={CS350:'🗄️',CS351:'🖥️',CS352:'🧩',CS353:'📐'};
 let best={};try{best=JSON.parse(localStorage.getItem('best5')||'{}')}catch(e){}
+let WR={};try{WR=JSON.parse(localStorage.getItem('wrong5')||'{}')}catch(e){}
+const wsave=()=>{try{localStorage.setItem('wrong5',JSON.stringify(WR))}catch(e){}};
 const saveBest=(k,v)=>{if((best[k]||0)<v){best[k]=v;try{localStorage.setItem('best5',JSON.stringify(best))}catch(e){}}};
-const chs=(c,t)=>t==='final'&&D[c].fin?{...D[c].chapters,...D[c].fin.chapters}:D[c].chapters, lab=k=>/^\d+$/.test(k)?'ch'+k:/^M\d+$/.test(k)?'ch'+k.slice(1):k;
-const pool=(c,ch,t)=>{const o=chs(c,t),ks=ch==='all'?Object.keys(o):[ch];return ks.flatMap(k=>o[k].map(x=>({...x,o:x.o&&x.o.map(s=>s.trim()),ch:k})))};
+const chs=(c,t)=>(t==='final'||t==='mistakes')&&D[c].fin?{...D[c].chapters,...D[c].fin.chapters}:D[c].chapters, lab=k=>/^\d+$/.test(k)?'ch'+k:/^M\d+$/.test(k)?'ch'+k.slice(1):k;
+const pool=(c,ch,t)=>{const o=chs(c,t),ks=ch==='all'?Object.keys(o):[ch];let r=ks.flatMap(k=>o[k].map(x=>({...x,o:x.o&&x.o.map(s=>s.trim()),ch:k})));if(t==='mistakes'){const w=WR[c]||{};r=r.filter(q=>w[q.ch+'.'+q.n])}return r};
 const cnt=(c,ch,t)=>pool(c,ch,t).length, mcqn=(c,ch,t)=>pool(c,ch,t).filter(x=>x.t==='mcq').length;
 const ok=(q,k)=>k===q.a||(q.alt||[]).includes(k);const ready=c=>cnt(c,'all')>0;
 function route(){const [c,tab,ch]=location.hash.slice(1).split('/');window.scrollTo(0,0);
  if(!c||!D[c])return home(); if(!ready(c))return home(); if(!tab)return course(c,'mid'); if(!ch)return course(c,tab);
  if(tab==='review')return review(c,ch); return quiz(c,tab,ch)}
+(function(){try{if(localStorage.getItem('wrong5mig'))return;for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);const m=/^prog5f?:(CS\d+):(.+)$/.exec(key||'');if(!m||!D[m[1]])continue;const sv=JSON.parse(localStorage.getItem(key)||'null');if(!sv||!sv.order)continue;const mp={};const o=chs(m[1],'final');Object.keys(o).forEach(k=>o[k].forEach(q=>mp[k+'.'+q.n]=q));sv.order.forEach((id,j)=>{const q=mp[id],a=(sv.ans||[])[j];if(q&&q.t==='mcq'&&a!=null&&!ok(q,a))(WR[m[1]]||(WR[m[1]]={}))[id]=1});}wsave();localStorage.setItem('wrong5mig','1')}catch(e){}})();
 addEventListener('hashchange',route);
 const topbar=(back,t,sub,right)=>`<div class="bar0"><div class="top"><button class="back" onclick="${back}">←</button><div class="t">${t}<small>${sub||''}</small></div>${right||''}</div></div>`;
 function home(){$.innerHTML=`<div class="hero"><h1>CS · Level 5</h1><p>Pick a course and start practicing</p><p style="font-size:13px;margin-top:8px">if you find any mistakes, please contact me: telegram:@luvsa</p></div><div class="grid">${['CS353','CS350','CS351','CS352'].map(c=>{const n=cnt(c,'all');return `<button class="box ${n?'':'dis'}" ${n?`onclick="location.hash='${c}'"`:''}><span class="ic">${IC[c]}</span>${c}<small>${esc(D[c].name)}<br>${n?n+' questions':'Question bank not added yet'}</small></button>`}).join('')}</div>`}
-function course(c,tab){const ks=tab==='review'&&D[c].maps?Object.keys(D[c].maps):Object.keys(chs(c,tab));
+function course(c,tab){if(tab==='mistakes')return mistakesPage(c);const ks=tab==='review'&&D[c].maps?Object.keys(D[c].maps):Object.keys(chs(c,tab));
  let body;
  body=`<p class="sub">${tab==='mid'||tab==='final'?'Practice with instant feedback. Multiple choice shows why you were wrong; essay questions show the model answer.':(D[c].maps?'Concept maps: one mind map per chapter, built from the course slides. Tap a branch to open it.':'Review summaries: the key points of each chapter, taken from the course textbook.')}</p><div class="grid">${ks.map(k=>`<button class="box" onclick="location.hash='${c}/${tab}/${k}'">${lab(k)}<small>${tab==='review'?esc(((D[c].maps||D[c].summary)[k]||{}).book||''):cnt(c,k,tab)+' questions'+((tab==='mid'||tab==='final')&&prog(c,k,tab)?' · '+prog(c,k,tab)+' answered':'')+(best[c+tab+k]?' · best '+best[c+tab+k]+'%':'')}</small></button>`).join('')}<button class="box all" onclick="location.hash='${c}/${tab}/all'">all<small>${tab==='review'?(D[c].maps?'All concept maps in one page':'All chapters in one page'):cnt(c,'all',tab)+' questions (shuffled)'+((tab==='mid'||tab==='final')&&prog(c,'all',tab)?' · '+prog(c,'all',tab)+' answered':'')+(best[c+tab+'all']?' · best '+best[c+tab+'all']+'%':'')}</small></button></div>`;
- $.innerHTML=topbar("location.hash=''",c,esc(D[c].name))+`<div class="tabs">${['mid','final','review'].map(t=>`<button class="tab ${t===tab?'on':''}" onclick="location.hash='${c}/${t}'">${t}</button>`).join('')}</div>`+body}
+ $.innerHTML=topbar("location.hash=''",c,esc(D[c].name))+`<div class="tabs">${['mid','final','review','mistakes'].map(t=>`<button class="tab ${t===tab?'on':''}" onclick="location.hash='${c}/${t}'">${t}${t==='mistakes'&&cnt(c,'all','mistakes')?' ('+cnt(c,'all','mistakes')+')':''}</button>`).join('')}</div>`+body}
+let CLR=0;
+function clearWrong(c){if(!CLR){CLR=1;mistakesPage(c);setTimeout(()=>{if(CLR){CLR=0;if(location.hash==='#'+c+'/mistakes')mistakesPage(c)}},4000);return}CLR=0;delete WR[c];wsave();mistakesPage(c)}
+function mistakesPage(c){const n=cnt(c,'all','mistakes'),o=chs(c,'mistakes');
+ const per=Object.keys(o).map(k=>[k,cnt(c,k,'mistakes')]).filter(x=>x[1]);
+ const body=n?`<p class="sub">Multiple-choice questions you answer wrongly are saved here automatically, and a correct answer removes them. For essay questions use the 📌 button to add or remove them yourself.</p><div class="grid">${per.map(x=>`<div class="box" style="cursor:default">${lab(x[0])}<small>${x[1]} to review</small></div>`).join('')}</div><button class="btn" style="margin-top:14px" onclick="location.hash='${c}/mistakes/all'">Practice my mistakes (${n}) →</button> <button class="btn" style="margin-top:14px;background:var(--card);color:var(--ink);border:1px solid var(--line)" onclick="clearWrong('${c}')">${CLR?'Tap again to clear':'Clear list'}</button>`:`<p class="sub">No mistakes saved yet. When you answer a multiple-choice question wrongly it will appear here so you can review it later.</p>`;
+ $.innerHTML=topbar("location.hash=''",c,esc(D[c].name))+`<div class="tabs">${['mid','final','review','mistakes'].map(t=>`<button class="tab ${t==='mistakes'?'on':''}" onclick="location.hash='${c}/${t}'">${t}${t==='mistakes'&&n?' ('+n+')':''}</button>`).join('')}</div>`+body}
 let S;
 let CT='mid';const pk=(c,ch,t)=>((t||CT)==='final'?'prog5f:':'prog5:')+c+':'+ch, qid=q=>q.ch+'.'+q.n;
 function loadP(c,ch){try{return JSON.parse(localStorage.getItem(pk(c,ch))||'null')}catch(e){return null}}
-function saveP(){try{const {c,ch,qs,ans,shown,notes}=S;localStorage.setItem(pk(c,ch),JSON.stringify({order:qs.map(qid),ans,shown,notes}))}catch(e){}}
+function saveP(){if(S.tab==='mistakes')return;try{const {c,ch,qs,ans,shown,notes}=S;localStorage.setItem(pk(c,ch),JSON.stringify({order:qs.map(qid),ans,shown,notes}))}catch(e){}}
 function prog(c,ch,t){const o=CT;CT=t||'mid';const sv=loadP(c,ch);CT=o;return sv&&sv.ans?sv.ans.filter(x=>x!=null).length:0}
-function quiz(c,tab,ch){CT=tab==='final'?'final':'mid';let qs=pool(c,ch,tab),sv=loadP(c,ch);
+function quiz(c,tab,ch){CT=tab==='final'?'final':'mid';let qs=pool(c,ch,tab),sv=tab==='mistakes'?null:loadP(c,ch);if(tab==='mistakes'&&!qs.length){CLR=0;return mistakesPage(c)}
  const RM={'1.106':'3.106','1.114':'2.114'};const fk=k=>RM[k]&&c==='CS351'?RM[k]:(c==='CS351'&&/^4\.\d+$/.test(k)&&+k.split('.')[1]>=47)?'5.'+k.split('.')[1]:k;
  if(sv&&sv.order){const m={};qs.forEach(q=>m[qid(q)]=q);const keep=[];sv.order.forEach((k0,j)=>{const k=fk(k0);if(m[k]&&!keep.some(x=>x[0]===k))keep.push([k,j])});
   const used=new Set(keep.map(x=>x[0]));qs=keep.map(x=>m[x[0]]).concat(qs.filter(q=>!used.has(qid(q))));
@@ -95,24 +104,26 @@ function quiz(c,tab,ch){CT=tab==='final'?'final':'mid';let qs=pool(c,ch,tab),sv=
  drawQuiz();
  if(sv){setTimeout(()=>{const i=S.qs.findIndex((q,i)=>q.t==='mcq'&&S.ans[i]==null);if(i>0){const e=document.getElementById('q'+i);if(e)e.scrollIntoView()}},60)}}
 function askRestart(){if(!S.confirm){S.confirm=true;drawQuiz();setTimeout(()=>{if(S&&S.confirm){S.confirm=false;drawQuiz()}},4000);return}restart()}
-function restart(){try{localStorage.removeItem(pk(S.c,S.ch))}catch(e){}quiz(S.c,S.tab,S.ch);scrollTo(0,0)}
-const stat=()=>{const r=S.qs.filter((q,i)=>q.t==='mcq'&&ok(q,S.ans[i])).length,a=S.qs.filter((q,i)=>q.t==='mcq'&&S.ans[i]!=null).length;return {r,a,tot:mcqn(S.c,S.ch,S.tab)}};
+function restart(){if(S.tab!=='mistakes'){try{localStorage.removeItem(pk(S.c,S.ch))}catch(e){}}quiz(S.c,S.tab,S.ch);scrollTo(0,0)}
+const stat=()=>{const r=S.qs.filter((q,i)=>q.t==='mcq'&&ok(q,S.ans[i])).length,a=S.qs.filter((q,i)=>q.t==='mcq'&&S.ans[i]!=null).length;return {r,a,tot:S.tab==='mistakes'?S.qs.filter(q=>q.t==='mcq').length:mcqn(S.c,S.ch,S.tab)}};
 function drawQuiz(keep){const {c,ch,qs,ans,shown}=S,st=stat(),fin=st.a===st.tot&&st.tot>0;
- if(fin)saveBest(c+S.tab+ch,Math.round(st.r/st.tot*100));
+ if(fin&&S.tab!=='mistakes')saveBest(c+S.tab+ch,Math.round(st.r/st.tot*100));
  let h=topbar(`location.hash='${c}/${S.tab}'`,`${c} · ${S.tab} · ${lab(ch)}`,`${qs.length} questions · ${st.a}/${st.tot} answered`,`<button class="back" style="width:auto;padding:0 10px;font-size:14px" onclick="askRestart()">${S.confirm?'Tap again to confirm':'↺ Restart'}</button><div class="score" id="sc">${st.r}/${st.a}</div>`)+`<div class="bar"><div id="pb" style="width:${st.tot?st.a/st.tot*100:0}%"></div></div>`;
  if(fin)h+=`<div class="res"><b>${st.r}/${st.tot}</b><p class="sub">${Math.round(st.r/st.tot*100)}% — essay questions are not scored</p><button class="btn" onclick="restart()">Restart this chapter</button></div>`;
  qs.forEach((q,i)=>{const rev=ans[i]!=null;
   h+=`<div class="q" id="q${i}"><div class="n"><span class="tag">Q${i+1}</span><span class="tag">${lab(q.ch)}</span>${q.y?`<span class="tag">${q.y}</span>`:''}${q.gen?'<span class="tag">wrong options by Claude</span>':''}${q.ak?'<span class="tag">answer by Claude</span>':''}${q.tg?`<span class="tag">${q.tg}</span>`:''}${q.s?'<span class="tag">★ frequent</span>':''}${q.t==='open'?'<span class="tag">essay</span>':''}${q.v?'<span class="tag w">⚠ verify this answer</span>':''}</div>
   ${q.fig?`<div class="fig">${q.fig}</div>`:''}<div class="tx">${esc(q.q)}</div>`;
   if(q.t==='mcq'){h+=q.o.map((o,k)=>{let cl='';if(rev){if(ok(q,k))cl='ok';else if(ans[i]===k)cl='no'}return `<button class="opt ${cl}" onclick="pick(${i},${k})"><i></i><span>${esc(o)}</span></button>`}).join('');
-   if(rev){const wrong=!ok(q,ans[i]);h+=`<div class="exp">${wrong?`❌ Correct answer: <b>${esc([q.a].concat(q.alt||[]).map(z=>q.o[z]).join(' / '))}</b>`:'✅ Correct'}${q.e?`<br>${esc(q.e)}`:''}${q.v?'<br>⚠ The source was not sure about this one — double-check it with your instructor.':''}</div>`;
+   if(rev){const wrong=!ok(q,ans[i]);h+=`<div class="exp">${wrong?`❌ Correct answer: <b>${esc([q.a].concat(q.alt||[]).map(z=>q.o[z]).join(' / '))}</b><br><small>📌 Saved to your Mistakes list</small>`:(S.tab==='mistakes'?'✅ Correct — removed from your Mistakes list':'✅ Correct')}${q.e?`<br>${esc(q.e)}`:''}${q.v?'<br>⚠ The source was not sure about this one — double-check it with your instructor.':''}</div>`;
     if(wrong&&S.ai[i])h+=`<div class="exp ai">${esc(S.ai[i])}</div>`}}
-  else h+=`<textarea id="ta${i}" oninput="S.notes[${i}]=this.value;saveP()" placeholder="Write your answer here (optional)…">${esc((S.notes||{})[i]||'')}</textarea>`+(shown[i]?`<div class="model"><b>Model answer</b>\n${esc(q.a)}${q.v?'\n⚠ verify with your instructor':''}</div>`:`<button class="btn sm" onclick="S.shown[${i}]=1;keepTa();drawQuiz(${i})">Show model answer</button>`);
+  else h+=`<textarea id="ta${i}" oninput="S.notes[${i}]=this.value;saveP()" placeholder="Write your answer here (optional)…">${esc((S.notes||{})[i]||'')}</textarea>`+(shown[i]?`<div class="model"><b>Model answer</b>\n${esc(q.a)}${q.v?'\n⚠ verify with your instructor':''}</div>`:`<button class="btn sm" onclick="S.shown[${i}]=1;keepTa();drawQuiz(${i})">Show model answer</button>`)
+   {const on=WR[S.c]&&WR[S.c][qid(q)];h+=`<button class="btn sm" style="margin-top:8px;${on?'':'background:var(--card);color:var(--ink);border:1px solid var(--line)'}" onclick="toggleW(${i})">${on?'📌 In Mistakes — tap to remove':'📌 Add to Mistakes'}</button>`}
   h+='</div>'});
  const tas={};qs.forEach((q,i)=>{const e=document.getElementById('ta'+i);if(e&&e.value)tas[i]=e.value});
  const y=scrollY;$.innerHTML=h;for(const i in tas)document.getElementById('ta'+i).value=tas[i];scrollTo(0,y)}
 function keepTa(){saveP()}
-function pick(i,k){if(S.ans[i]!=null)return;S.ans[i]=k;saveP();if(!ok(S.qs[i],k)&&!S.qs[i].e){S.ai[i]='💡 Explaining why this is wrong…';why(i)}drawQuiz()}
+function toggleW(i){const q=S.qs[i],id=qid(q),w=WR[S.c]||(WR[S.c]={});if(w[id])delete w[id];else w[id]=1;wsave();drawQuiz(i)}
+function pick(i,k){if(S.ans[i]!=null)return;S.ans[i]=k;saveP();{const q=S.qs[i];if(q.t==='mcq'){const id=qid(q);if(ok(q,k)){if(WR[S.c]&&WR[S.c][id]){delete WR[S.c][id];wsave()}}else{(WR[S.c]||(WR[S.c]={}))[id]=1;wsave()}}}if(!ok(S.qs[i],k)&&!S.qs[i].e){S.ai[i]='💡 Explaining why this is wrong…';why(i)}drawQuiz()}
 async function why(i){const q=S.qs[i];
  try{const sm=await claude.use('sample');if(!sm)throw 0;
   const r=await sm(`You are a friendly university tutor. A student answered a multiple-choice question wrongly.\nQuestion: ${q.q}\nOptions: ${q.o.map((o,k)=>'ABCDEF'[k]+') '+o).join(' | ')}\nStudent chose: ${'ABCDEF'[S.ans[i]]}) ${q.o[S.ans[i]]}\nCorrect: ${'ABCDEF'[q.a]}) ${q.o[q.a]}${q.e?'\nNote from the answer key: '+q.e:''}\nIn 3-4 short sentences: (1) say why the student's choice is wrong, (2) state the correct answer and explain why it is right. Then add one short sentence in Arabic with the key idea. Plain text only.`,{modelTier:'quick'});
