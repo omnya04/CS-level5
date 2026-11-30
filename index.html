@@ -117,7 +117,7 @@ function drawQuiz(keep){const {c,ch,qs,ans,shown}=S,st=stat(),fin=st.a===st.tot&
    if(rev){const wrong=!ok(q,ans[i]);h+=`<div class="exp">${wrong?`❌ Correct answer: <b>${esc([q.a].concat(q.alt||[]).map(z=>q.o[z]).join(' / '))}</b><br><small>📌 Saved to your Mistakes list</small>`:(S.tab==='mistakes'?'✅ Correct — removed from your Mistakes list':'✅ Correct')}${q.e?`<br>${esc(q.e)}`:''}${q.v?'<br>⚠ The source was not sure about this one — double-check it with your instructor.':''}</div>`;
     if(wrong&&S.ai[i])h+=`<div class="exp ai">${esc(S.ai[i])}</div>`}}
   else h+=`<textarea id="ta${i}" oninput="S.notes[${i}]=this.value;saveP()" placeholder="Write your answer here (optional)…">${esc((S.notes||{})[i]||'')}</textarea>`+(shown[i]?`<div class="model"><b>Model answer</b>\n${esc(q.a)}${q.v?'\n⚠ verify with your instructor':''}</div>`:`<button class="btn sm" onclick="S.shown[${i}]=1;keepTa();drawQuiz(${i})">Show model answer</button>`)
-   {const on=WR[S.c]&&WR[S.c][qid(q)];h+=`<button class="btn sm" style="margin-top:8px;${on?'':'background:var(--card);color:var(--ink);border:1px solid var(--line)'}" onclick="toggleW(${i})">${on?'📌 In Mistakes — tap to remove':'📌 Add to Mistakes'}</button>`}
+   {const on=WR[S.c]&&WR[S.c][qid(q)];h+=`<button class="btn sm" style="margin-top:8px;${on?'':'background:var(--card);color:var(--ink);border:1px solid var(--line)'}" onclick="toggleW(${i})">${on?'✅ Added to Mistakes (tap to undo)':'📌 Add to Mistakes'}</button>`}
   h+='</div>'});
  const tas={};qs.forEach((q,i)=>{const e=document.getElementById('ta'+i);if(e&&e.value)tas[i]=e.value});
  const y=scrollY;$.innerHTML=h;for(const i in tas)document.getElementById('ta'+i).value=tas[i];scrollTo(0,y)}
