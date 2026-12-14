@@ -1,6 +1,4 @@
-<script data-goatcounter="https://omneya.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
-        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CS Level 5 · Study Hub</title>
 <style>
@@ -263,4 +261,6 @@ function review(c,ch){const mp=D[c].maps;const ks=ch==='all'?Object.keys(mp||D[c
  if(mp){$.innerHTML=topbar(`location.hash='${c}/review'`,`${c} · concept maps · ${ch==='all'?'all chapters':lab(ch)}`,esc(D[c].name))+ks.map(k=>mapView(c,k)).join('')+(ch==='all'?'':`<button class="btn" onclick="location.hash='${c}/mid/${ch}'">Practice this chapter →</button>`);mapDraw(c,ks);return}
   $.innerHTML=topbar(`location.hash='${c}/review'`,`${c} · review · ${ch==='all'?'all chapters':'ch'+ch}`,esc(D[c].name))+ks.map(k=>{const s=D[c].summary[k];return `<section class="q"><div class="n"><span class="tag">ch${k}</span><span class="tag">${esc(s.book)}</span></div>`+s.pts.map(p=>{const j=p.indexOf(' — ');return `<div class="exp" style="margin:8px 0">${j>0?`<b>${esc(p.slice(0,j))}</b> — ${esc(p.slice(j+3))}`:esc(p)}</div>`}).join('')+`</section>`}).join('')+`<button class="btn" onclick="location.hash='${c}/mid/${ch}'">Practice this chapter →</button>`}
 route();
-</script></body></html>
+</script><script data-goatcounter="https://omneya.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</body></html>
